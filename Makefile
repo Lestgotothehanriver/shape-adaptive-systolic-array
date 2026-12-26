@@ -2,6 +2,7 @@ PYTHON ?= python3
 MODES = fixed adaptive wide
 .PHONY: all test synth plots benchmark pilot report
 all: test synth plots report
+	$(PYTHON) scripts/audit.py
 pilot:
 	$(PYTHON) models/pilot.py
 build/cases.bin: testbench/vectors.py
@@ -18,7 +19,9 @@ results/raw/%.csv: build/%/Vengine build/cases.bin
 	cp build/$*.csv $@
 .PRECIOUS: build/%/Vengine
 test: $(foreach m,$(MODES),results/raw/$(m).csv)
-	$(PYTHON) models/check.py
+	$(PYTHON) models/check.py > build/verification.txt
+	cat build/verification.txt
+	cp build/verification.txt results/raw/verification.txt
 benchmark: test pilot
 	$(PYTHON) models/grid.py
 synth:

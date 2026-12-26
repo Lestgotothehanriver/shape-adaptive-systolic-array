@@ -1,0 +1,202 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=22mm,top=23mm,bottom=22mm,headheight=15pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,newtxtext,newtxmath,graphicx,xcolor,booktabs,fancyhdr,microtype}
+\definecolor{ink}{HTML}{172F47}
+\definecolor{accent}{HTML}{007369}
+\usepackage[colorlinks,urlcolor=accent,linkcolor=accent,pdftitle={Shape-adaptive systolic arrays under a fixed input budget}]{hyperref}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\sffamily\bfseries\color{ink} COMPUTER ARCHITECTURE \quad / \quad RTL STUDY}
+\fancyhead[R]{\small\sffamily\color{accent} INT8 GEMM}
+\fancyfoot[L]{\small\sffamily\color{ink} Engineering report \quad / \quad Reproducible design study}
+\fancyfoot[R]{\small\sffamily\thepage}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5pt}
+\setlength{\abovedisplayskip}{6pt}\setlength{\belowdisplayskip}{6pt}
+\newcommand{\titleline}[2]{\noindent{\sffamily\bfseries\color{accent}\small #1}\par
+{\LARGE\sffamily\color{ink}\bfseries #2\par}\vspace{4pt}}
+\newcommand{\sub}[1]{\par\vspace{4pt}{\large\sffamily\bfseries\color{ink}#1}\par\nobreak}
+\newcommand{\fig}[3]{\par\medskip\centerline{\includegraphics[width=#1\linewidth]{../results/figures/#2.pdf}}\par
+{\small\color{ink}#3\par}}
+\newcommand{\bigstat}[2]{\begin{minipage}[t]{.323\linewidth}\sffamily\color{accent}\LARGE\bfseries #1\par
+\small\normalfont\sffamily\color{ink}#2\end{minipage}}
+\newcommand{\tbl}{\renewcommand{\arraystretch}{1.12}\small}
+\begin{document}
+\color{ink}
+{\huge\sffamily\bfseries Shape-adaptive systolic arrays\\[3pt] under a fixed input budget\par}
+{\large\color{accent} Reassigning four input lanes on short Transformer matrix products\par}
+\vspace{6pt}
+\bigstat{64 MACs}{in every mapped array}
+\bigstat{16 bytes}{per input beat in both main designs}
+\bigstat{1.114$\times$}{geometric speedup over ten projections}
+\par\medskip
+\sub{Abstract}
+An eight-row systolic array spends most of its capacity on empty rows when projecting a few tokens. This study examines whether four unused activation lanes can carry weights instead. Two synchronized halves of one $8\times8$ array then compute up to twelve columns for the same four rows. The controller uses this layout only in a short final band. Both the fixed and adaptive engines accept 128-bit inputs and serialize results over the same 128-bit interface.
+
+Verilator simulations at batch one and hidden width 128 save 29.55--30.80\% of cycles at lengths 1, 2 and 4. Seven longer powers of two tie. Giving each length one execution reduces the total from 329,904 to 327,844 cycles, just 0.62\%. The distinction matters for workloads dominated by long prompts. The adaptive design adds 104 LUT4s and three flip-flops in ECP5 synthesis. The result assumes prepacked operands and a common clock. Neither assumption is guaranteed by a complete memory system.
+\fig{.92}{architecture}{\textbf{Figure 1.} Each square is one physical MAC. The arrows mark injection and the mid-array boundary. A moves right and B moves down within each active region. In the right panel, the bottom four rows reuse the top activation stream. Gray cells do no useful work.}
+\sub{Research question}
+How much useful work moves through the same arithmetic and port budget when a GEMM has very few rows? The principal experiment compares complete command latencies. A 160-bit variant separates the value of extra input wiring from the gain available at 128 bits. This is an engineering study of generated RTL and synthetic operands. No end-to-end translation inference was run.
+
+\newpage
+\titleline{01 \quad DESIGN CHOICE}{Why switch only the last band?}
+\sub{Background and related work}
+The TPU matrix engine [1] motivates regular integer computation and close attention to memory supply. SCALE-Sim [2] explores bandwidth, aspect ratio and dataflow. Here a small independent model is paired with a synthesizable implementation so that each counted cycle corresponds to a controller action. The products are drawn from Transformer attention and feed-forward layers [3,4].
+
+Scale-out Systolic Arrays [5] studies pod granularity, communication and tiling. FlexSA [6] and ReDas [7] establish flexible mapping and array reshaping as prior work. SISA [8] is particularly close in using horizontal slabs for skewed GEMMs. This project makes no priority claim for splitting. It tests a narrower question about the exact lane assignment and cost of two lockstep slabs on one external stream. Independent slab scheduling, multiple dataflows and inter-pod networks are outside the design.
+\sub{Pilot experiment}
+The pilot includes all 40 triples from $M\in\{3,6,11,19,37\}$, $K\in\{23,96\}$ and $N\in\{7,15,47,96\}$. These dimensions were kept separate from the performance grid. Every candidate has 64 physical MACs. The model charges for tile setup, input, clipped propagation and valid output groups. Speedup is fixed cycles divided by candidate cycles.
+\begin{center}\tbl
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+Policy & Input B/beat & Geom. mean & Worst & Best & Losses\\\midrule
+Fixed $8\times8$ &16&1.000&1.000&1.000&0\\
+Always $4\times12$ &16&0.840&0.541&1.461&28\\
+Always $4\times16$ &20&1.082&0.541&1.898&8\\
+Tail $4\times12$ &16&1.064&1.000&1.461&0\\
+Tail $4\times16$ &20&1.153&1.000&1.898&0\\\bottomrule
+\end{tabular*}\end{center}
+A permanent four-row mapping repeats the weight stream for more row bands. Increasing the column count from eight to twelve cannot always pay for doubling the number of bands. A final band of at most four rows has no such duplication penalty. This identifies a simple rule that needs no search table.
+\sub{Hardware decision}
+The command captures $M,K,N$ and a compatibility bit. A tile begins with a clear edge. On that edge the final design latches the split decision from remaining rows, original $N>8$ and compatibility. For ordinary tiles, input bytes 0--7 carry A and 8--15 carry B. In split mode bytes 4--7 carry four additional B elements. The wide control adds bytes 16--19. Both halves reuse four skewed A taps.
+
+A multiplexer at row four selects the north neighbor or the local B injection. Each PE registers two outgoing bytes and accumulates a signed 16-bit product into a wrapping 32-bit sum. An indexed 128-bit multiplexer emits four adjacent words with lane enables. The last horizontal tile retains the band layout even when it uses only the upper slab.
+
+\newpage
+\titleline{02 \quad ANALYTICAL MODEL}{From one product to a command}
+For $A\in\mathbb{Z}^{M\times K}$ and $B\in\mathbb{Z}^{K\times N}$ the output is $C_{ij}=\sum_{z=0}^{K-1}A_{iz}B_{zj}$ modulo $2^{32}$. One MAC per PE per edge gives $W=MKN$ useful MACs and an arithmetic lower bound $\lceil W/64\rceil$ cycles. This bound ignores all communication.
+\sub{Propagation and output cost}
+Let $u$ be the height of one row band and $v$ the width of one actual tile. A band covers up to eight rows. Its column step $w$ is 8, 12 or 16. There are $\lceil N/w\rceil$ tiles, with a clipped last width. At local coordinates $(i,j)$, A is delayed by $i$ cycles before entering and travels $j$ hops. B is delayed by $j$ cycles and travels $i$ hops. Product $z$ therefore lands on advance $z+i+j$ with zero-based counting. The lower slab restarts the local indices.
+\[
+ D(u,v)=(u-1)+(\min(v,8)-1),\qquad E(u,v)=u\lceil v/4\rceil .
+\]
+The last useful product arrives on advance $K-1+D$. The $K$ input edges already include the start of pipeline fill. Adding another fill term would count some edges twice. The upper slab has the longest path in either layout. Results leave after propagation, one group of four per row per edge. If $S$ is the number of blocked cycles,
+\[
+ T_{u,v}=1+K+D(u,v)+E(u,v)+S,\qquad T=\sum_{\rm tiles}T_{u,v}.
+\]
+The leading one clears the tile. Each column tile repeats $K$ input advances, each band rereads B and every tile repeats boundary overhead. With one read accepted every $p$ clocks and an immediate first acceptance, $S=(K-1)(p-1)$ in the absence of output stalls.
+\sub{Capacity, reuse and bandwidth}
+Useful throughput is $W/T$ MACs per cycle. Utilization $U=W/(64T)$ counts useful work even when an operand happens to be zero. Idle capacity is $64T-W$ PE-cycle slots, a fraction $1-U$. This includes padding and all serialization. The arithmetic loop may still switch in an idle slot.
+
+For $b$ input bytes per beat, define total bus bytes $Q=\sum(bK+16E)$ and useful input bytes $P=\sum K(u+v)$. The reuse ratio $2W/P$ counts useful operand uses per delivered payload byte. It excludes pad bytes. A shared stream of capacity $\beta$ bytes per cycle imposes $T\geq\lceil Q/\beta\rceil$, so throughput cannot exceed $\min(64,W\beta/Q)$. The phases here never overlap. Packet service can be more restrictive than the byte bound.
+\sub{Break-even condition}
+For a short band with immediate service let $q_w=\lceil N/w\rceil$. Since each step is divisible by four, $\sum E=u\lceil N/4\rceil$ is invariant. The split saves
+\[
+ \Delta=(q_8-q_w)(1+K)+\sum_{8}D-\sum_w D.
+\]
+A split-only cost of $h$ extra cycles per packet is tolerable precisely when $hKq_w<\Delta$. This argument applies only when both mappings cover the same rows in one band.
+
+\newpage
+\titleline{03 \quad VERIFICATION}{Checking data and time independently}
+\sub{Protocol and reference}
+The synthesizable controller owns row, column and reduction counters, flow control, mode selection and output addressing. The C++ testbench responds to requested addresses using a dense matrix, zero-fills unused lanes and supplies input availability and output readiness. A missing input freezes the mesh. Output state advances only on acceptance. The testbench changes the command pins after launch to check that the job is latched.
+
+NumPy generates signed INT8 operands, multiplies in INT64 and converts the output to the low 32 bits. The scoreboard checks every kept word, detects duplicates, verifies addresses and requires full coverage. Every run starts by resetting during a partly consumed job. Subsequent commands execute without intervening resets. The accepted start edge is time zero. The edge that asserts done after the final write is included. No expected cycle count is passed to Verilator.
+\begin{center}\tbl
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrp{9cm}@{}}
+\toprule
+Group & Jobs & Coverage per design\\\midrule
+Directed & 11 & Tiny, zero, identity, negative, extrema, overflow in both directions, long input, paired modes and waveform\\
+Randomized & 1,100 & Independently seeded shapes and values, irregular edges, compatibility, input and output pauses\\
+Kernel samples & 26 & Projection, score, value, expansion, contraction and cached decode products\\
+Service probes & 4 & Identical data with periods 1, 2, 4 and 8\\\bottomrule
+\end{tabular*}\end{center}
+All 1,141 jobs passed on each of the three tops, covering 443,702 output words per top. The positive wrap test reaches $2^{31}$ exactly. The negative case reaches $-2,147,498,880$. No saturation is implemented. These tests exercise the specified finite-width semantics.
+\fig{1}{validation}{\textbf{Figure 2.} Left, Verilator completion versus independent predictions on deterministic schedules. Points from all three tops overlap. Right, a model sweep at fixed $K$ shows the periodic benefit of short last bands.}
+The independent model gives zero absolute and relative error for all $3\times865$ deterministic schedules. For $3\times276$ further runs, adding observed external wait cycles leaves zero residual. The latter is an accounting check. It does not predict memory behavior. The checker also reconciles read counts, reads in split mode and write counts.
+\newpage
+\titleline{04 \quad MEASURED RTL}{Three shorter jobs account for the gain}
+For one projection with $M=L$ and $K=N=128$, the main comparison fixes the number of MACs, the input and output widths, the operand precision and the memory response schedule. Every request is satisfied immediately. The wide control uses 20 bytes per input. All reported latencies in this section are measured clock counts.
+\begin{center}\tbl
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrrr@{}}
+\toprule
+&\multicolumn{3}{c}{Start-to-done cycles}&\multicolumn{2}{c}{Useful slots (\%)}&Tail / 16 B\\
+$L$ & Fixed & Tail / 16 B & Tail / 20 B & Fixed & Tail / 16 B & speedup\\\midrule
+1&2,208&1,528&1,120&11.59&16.75&1.445\\
+2&2,256&1,571&1,160&22.70&32.59&1.436\\
+4&2,352&1,657&1,240&43.54&61.80&1.419\\
+8&2,544&2,544&2,544&80.50&80.50&1.000\\
+16&5,088&5,088&5,088&80.50&80.50&1.000\\
+32&10,176&10,176&10,176&80.50&80.50&1.000\\
+64&20,352&20,352&20,352&80.50&80.50&1.000\\
+128&40,704&40,704&40,704&80.50&80.50&1.000\\
+256&81,408&81,408&81,408&80.50&80.50&1.000\\
+512&162,816&162,816&162,816&80.50&80.50&1.000\\\bottomrule
+\end{tabular*}\end{center}
+\fig{1}{projection}{\textbf{Figure 3.} Batch one projection. The three traces coincide from length eight onward on this grid. Irregular lengths with a short final band can still benefit.}
+\sub{A complete accounting at four tokens}
+Sixteen fixed tiles each cost $1+128+10+8=147$ cycles. The narrow tail engine instead uses ten 12-column tiles at $1+128+10+12=151$ cycles and one 8-column tile at 147. Five fewer clears, 640 fewer reads and 50 fewer propagation edges explain all 695 saved cycles. Both engines accept 128 output beats.
+
+For the same 65,536 useful MACs, idle capacity falls from 84,992 to 40,512 PE-cycle slots. Throughput rises from 27.86 to 39.55 MACs/cycle, or 41.94\%. Command cycles fall by 29.55\%. These percentages have different denominators. The packet count drops from 2,176 to 1,536, or 34,816 to 24,576 bus bytes. Padded bytes are charged even when a lane is unused.
+
+\newpage
+\titleline{05 \quad WORKLOADS}{The weighting of shapes changes the answer}
+\sub{Measured samples and modeled layers}
+In addition to the primary series, the RTL suite includes four widths of the token axis at $D=512$ with eight heads of dimension 64, two FFN products at $D=128$ and two cached attention products. At four tokens, a 512-wide projection falls from 33,984 to 23,001 cycles. A $4\times64$ by $64\times4$ score takes 75 cycles in both engines because the output already fits. Its value counterpart takes 184 versus 150 cycles.
+
+The model crosses the ten lengths with $D\in\{128,256,512,768,1024\}$ and $B\in\{1,2,4,8\}$. With $T=L$ for encoder self-attention and $T=1$ for a cached decode step, four projections use $(BT,D,D)$ in $(M,K,N)$ order. FFN shapes are $(BT,D,4D)$ and $(BT,4D,D)$. Each of $8B$ head instances contributes $(T,D/8,L)$ and $(T,L,D/8)$. Each grid point sums the resulting GEMM latencies. The grid has 200 points per scenario. It does not weight by observed request frequencies.
+\begin{center}\tbl
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+16 B vs. fixed & Wins/jobs & Max. & Mean & Geom. & Pooled & Mean cut\\\midrule
+RTL projections &3/10&1.445&1.130&1.114&1.0063&9.07\%\\
+RTL all samples &11/26&1.486&1.173&1.155&1.0612&12.17\%\\
+Model encoder &60/200&1.498&1.071&1.060&1.0009&4.83\%\\
+Model decode &200/200&1.498&1.359&1.345&1.3318&24.77\%\\\bottomrule
+\end{tabular*}\end{center}
+All other comparisons tie. Mean and geometric mean summarize individual speed ratios. Pooled divides the sums of fixed and design cycles. Mean cut averages fractional cycle savings. The pooled encoder result is close to unity because long sequences dominate work. The faster decode estimates rely on repeated short projections. No decoder text generation was timed.
+\fig{1}{bandwidth}{\textbf{Figure 4.} Left, speed ratios from measured latency. Right, the two 16-byte designs receive one packet every 1, 2, 4 or 8 cycles during feed. The first packet of each tile arrives without delay.}
+At one beat per eight clocks the four-token projection takes 16,576 versus 11,436 cycles. Slower service magnifies the cost of repeated reads. Both designs take longer in absolute terms. The nominal service rate describes input cadence, excluding output and fill overhead. At full service the 20-byte control gives a 1.219 geometric speedup over the ten projections, with 25\% wider ingress.
+
+\newpage
+\titleline{06 \quad IMPLEMENTATION COST}{A small logic increase and a timing trade-off}
+Yosys maps the same top and all control and data ports to ECP5 primitives. The target is LFE5U-85F, speed grade 6, CABGA756. Three nextpnr seeds per top use the same 50 MHz internal constraint. Out-of-context routing omits package IO timing and a complete board clock network. The numbers below describe synthesis and timing analysis only.
+\begin{center}\tbl
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
+\toprule
+Top & Cells & LUT4 & FF & CCU2C & DSP & PFUMX & L6MUX21\\\midrule
+Fixed & 6,748&1,888&3,518&1,091&64&169&18\\
+Tail / 16 B &6,857&1,992&3,521&1,098&64&167&15\\
+Tail / 20 B &7,084&2,033&3,696&1,102&64&172&17\\\bottomrule
+\end{tabular*}\end{center}
+The narrow design increases LUT4 count by 5.51\% and total primitive count by 1.62\%. Pre-mapping multiplexer operators increase from 45 to 58, plus nine parallel multiplexers on each side. Word widths vary. Dedicated mapped multiplexers need not increase because LUT packing changes. The extra switch, control and skew logic is included. No area equivalent is assigned to a mixture of heterogeneous primitives.
+\fig{1}{resources}{\textbf{Figure 5.} Mapped resources and the ten-projection geometric speedup at a common clock. Input width is an independent cost in the wide control.}
+\sub{Revising the mode control}
+The first design computed the mode combinationally. The seed 1 path from the remaining row count to a lower accumulator included this decision. The median internal estimate for the narrow top was 56.65 MHz. Registering the decision on the existing clear edge preserves the cycle schedule. The drain count clips directly at eight columns and requires no new mode value. Both comparators were resynthesized after the change.
+\begin{center}\tbl
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Internal estimate (MHz)&Seed 1&Seed 2&Seed 3&Median\\\midrule
+Fixed&79.51&75.70&81.04&79.51\\
+Tail / 16 B&62.29&70.84&57.46&62.29\\
+Tail / 20 B&62.66&69.09&68.75&68.75\\\bottomrule
+\end{tabular*}\end{center}
+A cycle ratio $s$ gives a time ratio $s f_{\rm tail}/f_{\rm fixed}$ at separate operating frequencies. A 1.114 geometric cycle advantage needs a frequency ratio above 0.898 to survive. The median ratio is 0.783. At those separate frequency estimates, the geometric speedup would fall to 0.873. All nine final routes meet the common 50 MHz target. Actual sustained clocks and wall time remain unknown.
+
+\newpage
+\titleline{07 \quad INTERPRETATION}{Where the comparison stops}
+\sub{Memory layout can reverse the result}
+The 128-bit port is a precise constraint on this engine. Delivering four A values and twelve B values in one beat may require gathering weights from different banks. The scoreboard assumes the packed words are immediately available. At length four, a split-specific delay of $695/1408=0.494$ cycles per read consumes the entire gain. Adding one cycle per split read yields $2352/(1657+1408)=0.767$ speedup in the sensitivity model. This is a counterexample to any unconditional performance claim. A practical next test would put the same banked scratchpad and packing logic in front of both designs.
+
+The fixed engine has the same clipped propagation rule and serializer. It cannot issue independent requests in parallel. A baseline that aggregates sequences, overlaps the next tile or changes weight layout could perform differently. Reusing a single operand stream also rules out independent jobs on the two slabs. Neither idle slots nor bus bytes directly determine switching power.
+\sub{Conclusion}
+Reassigning four idle lanes saves work when few rows are available and many columns remain. The ten-length experiment supports using this option when short products matter at a common clock. The pooled reduction below one percent offers little reason to pay for it in a workload dominated by long projections. The most useful follow-up is to measure the complete memory path and clock margin against the derived break-even limits.
+\sub{Sources}
+{\small
+[1] N. P. Jouppi et al. \href{https://arxiv.org/abs/1704.04760}{In-Datacenter Performance Analysis of a Tensor Processing Unit}. arXiv:1704.04760.
+
+[2] A. Samajdar et al. \href{https://arxiv.org/abs/1811.02883}{SCALE-Sim: Systolic CNN Accelerator Simulator}. arXiv:1811.02883. \href{https://github.com/scalesim-project/SCALE-Sim}{Project repository}.
+
+[3] A. Vaswani et al. \href{https://arxiv.org/abs/1706.03762}{Attention Is All You Need}. arXiv:1706.03762.
+
+[4] \href{https://arxiv.org/abs/2009.08605}{Hardware Accelerator for Multi-Head Attention and Position-Wise Feed-Forward in the Transformer}.
+
+[5] A. C. Y\"uz\"ug\"uler et al. \href{https://arxiv.org/abs/2203.11540}{Scale-out Systolic Arrays}. arXiv:2203.11540.
+
+[6] S. Lym and M. Erez. \href{https://arxiv.org/abs/2004.13027}{FlexSA: Flexible Systolic Array Architecture for Efficient Pruned DNN Model Training}. arXiv:2004.13027.
+
+[7] M. Han et al. \href{https://arxiv.org/abs/2302.07520}{ReDas: A Lightweight Architecture for Supporting Fine-Grained Reshaping and Multiple Dataflows on Systolic Array}. arXiv:2302.07520.
+
+[8] L. Altamura et al. \href{https://arxiv.org/abs/2603.29913}{SISA: A Scale-In Systolic Array for GEMM Acceleration}. arXiv:2603.29913.\par}
+\sub{Artifact and disclosure}
+The repository includes the controller, mesh, scoreboard, seeds, per-command records, model, wave trace and build scripts. AI assistance was used for implementation, experiments, analysis and writing. This engineering report has not been peer reviewed.
+\end{document}
