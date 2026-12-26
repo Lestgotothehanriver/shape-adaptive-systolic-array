@@ -1,6 +1,6 @@
 PYTHON ?= python3
 MODES = fixed adaptive wide
-.PHONY: all test synth plots benchmark pilot report
+.PHONY: all test synth plots benchmark pilot report paper
 all: test synth plots report
 	$(PYTHON) scripts/audit.py
 pilot:
@@ -29,4 +29,9 @@ synth:
 plots: benchmark synth
 	$(PYTHON) models/plots.py
 report: plots
-	cd docs && pdflatex -halt-on-error -interaction=batchmode technical-report.tex && pdflatex -halt-on-error -interaction=batchmode technical-report.tex
+	$(MAKE) paper
+paper:
+	cd docs && pdflatex -halt-on-error -interaction=nonstopmode technical-report.tex
+	cd docs && bibtex technical-report
+	cd docs && pdflatex -halt-on-error -interaction=nonstopmode technical-report.tex
+	cd docs && pdflatex -halt-on-error -interaction=nonstopmode technical-report.tex

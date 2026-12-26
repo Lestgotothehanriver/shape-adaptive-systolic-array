@@ -1,16 +1,14 @@
-# Shape-adaptive systolic array
+# Reassigning Input Lanes in a Systolic Array for Short Transformer Projections
 
-Can a short Transformer projection use idle rows without widening the input bus? This SystemVerilog engine turns an **8 × 8 array into two synchronized 4-row slabs**. Four input lanes switch from activations to weights, so the slabs cover 8 + 4 output columns with the same 64 MACs and 16-byte input.
+[Paper (PDF)](docs/technical-report.pdf) · [LaTeX](docs/technical-report.tex) · [BibTeX](docs/refs.bib) · [Architecture](docs/architecture.md) · [RTL](rtl/engine.sv) · [Measurements](results/processed/pairs.csv) · [Reproduction](#reproduction)
 
-At batch one, hidden width 128 and length four, **Verilator measured 2,352 → 1,657 cycles** (−29.55%). Useful utilization rose from 43.54% to 61.80%. Seven of ten tested lengths tied. Across all ten, the geometric speedup was **1.114×**, while the ratio of total cycles was **1.006×**. The design costs 5.51% more LUT4s and has lower internal clock estimates. These are command cycles under a packed-stream contract.
+An 8 × 8 systolic array uses at most 32 of its 64 processing elements for a four-row matrix product. The design studied here routes four unused activation lanes to the weight inputs of the lower half. This allows both halves to compute 12 output columns together while retaining a 128-bit input port.
 
-[Technical report](docs/technical-report.pdf) · [RTL contract](docs/architecture.md) · [Measured pairs](results/processed/pairs.csv) · [Reproduce](#reproduction)
-
-![Actual lane assignments and mesh boundaries](results/figures/architecture.png)
+For a batch-one, four-token projection of width 128, the adaptive mapping reduced simulated latency from 2,352 to 1,657 cycles. Only three of the ten tested lengths improved. The geometric mean speedup was 1.114×, while the ratio of total cycles was 1.006×. ECP5 synthesis required 5.51% more LUT4s, and internal timing estimates were lower than for the fixed array.
 
 ## Motivation and architecture
 
-The row dimension of a projection is batch times tokens. When a row band contains four or fewer tokens or token rows, an ordinary mesh can leave at least half its rows unused. Permanently splitting the mesh also repeats weight reads on tall products. That policy lost on 28 of 40 [pilot shapes](docs/selection.md).
+The row dimension of a projection is batch times tokens. When a row band contains four or fewer rows, an ordinary mesh can leave at least half its rows unused. Permanently splitting the mesh also repeats weight reads on tall products. That policy lost on 28 of 40 [pilot shapes](docs/selection.md).
 
 The [controller](rtl/engine.sv) owns tiling, split selection, stall handling and output addresses. The [mesh](rtl/mesh.sv) skews signed INT8 inputs, propagates operands between registered neighbors and accumulates INT32 locally. All designs serialize four outputs per beat. Each job starts with a single command. The memory responder supplies requested packed inputs.
 
@@ -72,6 +70,8 @@ The interface budget is real at the module pins. The testbench assumes packed da
 
 ## Reproduction
 
+Run `make paper` from the repository root to build the six-page manuscript from the archived data without installing the CAD tools. It uses pdfLaTeX, BibTeX, IEEEtran, newtx, TikZ, PGFPlots 1.18, balance, cite, microtype and booktabs. Figure 3 reads [the paired measurements](results/processed/pairs.csv) directly. The schematic and timing diagram are drawn in TikZ.
+
 Tested on x86-64 Ubuntu 22.04 under WSL2 with Python 3.13.2, NumPy 2.2.4, Matplotlib 3.10.0, GNU Make 4.3, g++ 11.4, TeX Live (Ubuntu 22.04) and OSS CAD Suite 2026-06-01. The CAD build contains Verilator 5.049 devel, Yosys 0.65+71 and nextpnr-ecp5 0.10-75. Use a fresh checkout and an executable, space-free temporary directory. Install Make, g++, curl, Python with venv and a TeX distribution with newtx, microtype and booktabs.
 
 ```bash
@@ -84,10 +84,10 @@ make test         # build and run three Verilator simulations
 make benchmark    # pilot, RTL pairs, grid and sensitivity
 make synth        # three syntheses and nine routes
 make plots        # includes benchmark and synthesis
-make all          # full pipeline including report and aggregate checks
+make all          # full pipeline including paper and aggregate checks
 ```
 
-The targets above can be used separately. For a complete rebuild, run only `make all` after setup. Use `make -B test` to force recompilation. With archived data, `python scripts/audit.py` checks headline aggregates without CAD tools. Regenerate figures alone with `python models/plots.py`. The LaTeX [source](docs/technical-report.tex) reads the generated graphics. Numerical prose and tables require review after design changes.
+The targets above can be used separately. For a complete rebuild, run only `make all` after setup. Use `make -B test` to force recompilation. With archived data, `python scripts/audit.py` checks headline aggregates without CAD tools. Regenerate figures alone with `python models/plots.py`. The LaTeX [source](docs/technical-report.tex) includes the diagrams and reads the archived projection data. Numerical prose and tables require review after design changes.
 
 ## References and provenance
 

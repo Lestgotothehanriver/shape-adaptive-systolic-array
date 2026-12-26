@@ -1,0 +1,23 @@
+% One rectangle per rising edge, starting after the command edge.
+\begin{tikzpicture}[x=2.08mm,y=4.7mm,font=\scriptsize]
+\foreach \y/\name in {1/Fixed,0/Split}{
+  \node[anchor=east] at (-.3,\y+.34) {\name};
+}
+\newcommand{\phase}[5]{%
+  \draw[fill=#4,thin] (#1,#2) rectangle ++(#3,.7);
+  \node at (#1+#3/2,#2+.35) {#5};}
+\foreach \x/\y/\d/\e in {0/1/8/4,18/1/5/4,0/0/8/6,20/0/1/2}{
+  \phase{\x}{\y}{1}{black!70}{}
+  \phase{\x+1}{\y}{5}{black!8}{5}
+  \phase{\x+6}{\y}{\d}{black!32}{\d}
+  \phase{\x+6+\d}{\y}{\e}{white}{\e}
+}
+\foreach \x in {0,5,10,15,20,25,30,33}{
+  \draw (\x,-.18) -- ++(0,-.14) node[below,inner sep=1pt] {\x};}
+\draw (0,-.18) -- (33,-.18);
+\foreach \x/\tone/\name in {0/70/Clear,8/8/Feed,16/32/Drain,25/0/Write}{
+  \draw[fill=black!\tone,thin] (\x,2.25) rectangle ++(1.6,.48);
+  \node[anchor=west] at (\x+1.7,2.49) {\name};
+}
+\node at (16.5,-1.3) {Cycles after command acceptance};
+\end{tikzpicture}

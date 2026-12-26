@@ -1,0 +1,37 @@
+% Read only rows 0 through 9 of the archived pairs (the primary series).
+\pgfplotstableread[col sep=comma]{../results/processed/pairs.csv}\measurements
+\begin{tikzpicture}
+\pgfplotsset{
+  studyaxis/.style={
+    width=.466\textwidth,height=4.65cm,
+    log basis x=2,xmin=.85,xmax=620,
+    xtick={1,2,4,8,16,32,64,128,256,512},
+    xticklabels={1,2,4,8,16,32,64,128,256,512},
+    xlabel={Sequence length (tokens)},tick align=outside,
+    tick label style={font=\footnotesize},label style={font=\footnotesize},
+    ymajorgrids,grid style={black!16,line width=.22pt},
+    axis line style={black!70,thin},every axis plot/.append style={line width=.7pt},
+    unbounded coords=discard,filter discard warning=false,
+    restrict expr to domain={\coordindex}{0:9},
+    legend style={draw=none,fill=none,font=\footnotesize,cells={anchor=west}},
+  },
+  fixedline/.style={black,mark=o,mark size=2.2pt,mark options={fill=white,solid}},
+  adapt/.style={blue!65!black,dashed,mark=square*,mark size=1.55pt,mark options={solid}},
+  wide/.style={red!60!black,densely dotted,mark=triangle*,mark size=1.15pt,mark options={solid}}
+}
+\begin{semilogxaxis}[studyaxis,name=util,ymin=0,ymax=92,ytick={0,20,40,60,80},
+             ylabel={Useful PE utilization (\%)},legend pos=south east]
+  \addplot[fixedline] table[x=m,y expr={25600*\thisrow{m}/\thisrow{fixed}}] \measurements;
+  \addlegendentry{Fixed, 16 B}
+  \addplot[adapt] table[x=m,y expr={25600*\thisrow{m}/\thisrow{adaptive}}] \measurements;
+  \addlegendentry{Adaptive, 16 B}
+  \addplot[wide] table[x=m,y expr={25600*\thisrow{m}/\thisrow{wide}}] \measurements;
+  \addlegendentry{Adaptive, 20 B}
+\end{semilogxaxis}
+\begin{loglogaxis}[studyaxis,at={(util.east)},anchor=west,xshift=18mm,
+             ymin=800,ymax=260000,ylabel={Command latency (cycles)}]
+  \addplot[fixedline] table[x=m,y=fixed] \measurements;
+  \addplot[adapt] table[x=m,y=adaptive] \measurements;
+  \addplot[wide] table[x=m,y=wide] \measurements;
+\end{loglogaxis}
+\end{tikzpicture}

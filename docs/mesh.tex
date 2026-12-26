@@ -1,0 +1,34 @@
+% Four-row example. All coordinates refer to physical PE positions.
+\begin{tikzpicture}[x=3.3mm,y=3.3mm,font=\footnotesize,>=Latex]
+\foreach \off/\mode in {0/0,13/1}{
+  \begin{scope}[xshift=\off*3.3mm]
+  \foreach \i in {0,...,7}{
+    \foreach \j in {0,...,7}{
+      \def\shade{black!4}
+      \ifnum\i<4\def\shade{black!28}\else
+        \ifnum\mode=1\ifnum\j<4\def\shade{black!46}\fi\fi
+      \fi
+      \pgfmathsetmacro{\yy}{7-\i-(\i>3 ? 0.9 : 0)}
+      \draw[fill=\shade,thin] (\j,\yy) rectangle ++(.92,.92);
+    }
+    \draw[->] (\i+.46,8.85) -- ++(0,-.87);
+    \ifnum\i<4
+      \draw[->] (-.95,7.46-\i) -- ++(.9,0);
+      \ifnum\mode=1
+        \draw[->] (-.95,2.56-\i) -- ++(.9,0);
+        \draw[->] (\i+.46,3.88) -- ++(0,-.76);
+      \fi
+    \fi
+  }
+  \node at (4,9.5) {$B_{0:7}$};
+  \node[rotate=90] at (-1.65,6) {$A_{0:3}$};
+  \ifnum\mode=1
+    \node[rotate=90] at (-1.65,1) {$A_{0:3}$};
+    \node at (6,3.47) {$B_{8:11}$};
+    \node at (4,-2) {(b) Split, 48 active};
+  \else
+    \node at (4,-2) {(a) Fixed, 32 active};
+  \fi
+  \end{scope}
+}
+\end{tikzpicture}
