@@ -21,11 +21,17 @@ module engine #(parameter KIND=1)(
     reg compatible;
     reg [3:0] drain, r;
     reg [1:0] group_id;
-    assign split=(KIND!=0) && !compatible && rows_left<=4 && total_n>8;
+    // Sample the decision on the existing clear edge, before data arrives.
+    reg split_q;
+    always @(posedge clk)
+        if (reset) split_q<=0;
+        else if (state==CLEAR) split_q<=!compatible && rows_left<=4 && total_n>8;
+    assign split=(KIND!=0) && split_q;
     wire [4:0] width=split ? (KIND==2 ? 16 : 12) : 8;
     wire [3:0] u=rows_left>=8 ? 8 : rows_left[3:0];
     wire [4:0] v=columns_left>={11'd0,width} ? width : columns_left[4:0];
-    wire [3:0] tail=u+(v>=8 ? 4'd8 : v[3:0])-4'd2;
+    // Both mappings have an upper slab of width eight. No mode input here.
+    wire [3:0] tail=u+(columns_left>=8 ? 4'd8 : columns_left[3:0])-4'd2;
     assign busy=state!=IDLE;
     assign in_ready=state==FEED;
     assign out_valid=state==EMIT;

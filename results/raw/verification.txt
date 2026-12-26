@@ -1,0 +1,3 @@
+fixed 1141 passed, outputs 443702 fully predicted 865
+adaptive 1141 passed, outputs 443702 fully predicted 865
+wide 1141 passed, outputs 443702 fully predicted 865

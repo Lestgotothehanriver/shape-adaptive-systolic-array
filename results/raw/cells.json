@@ -1,12 +1,12 @@
 {
   "adaptive": {
     "ecp5": {
-      "CCU2C": 1104,
-      "L6MUX21": 8,
-      "LUT4": 1983,
+      "CCU2C": 1098,
+      "L6MUX21": 15,
+      "LUT4": 1992,
       "MULT18X18D": 64,
-      "PFUMX": 148,
-      "TRELLIS_FF": 3520
+      "PFUMX": 167,
+      "TRELLIS_FF": 3521
     },
     "generic": {
       "$add": 76,
@@ -28,7 +28,7 @@
       "$reduce_bool": 5,
       "$reduce_or": 1,
       "$sdff": 1,
-      "$sdffe": 205,
+      "$sdffe": 206,
       "$shiftx": 1,
       "$sub": 5
     }
@@ -37,9 +37,9 @@
     "ecp5": {
       "CCU2C": 1091,
       "L6MUX21": 18,
-      "LUT4": 1885,
+      "LUT4": 1888,
       "MULT18X18D": 64,
-      "PFUMX": 168,
+      "PFUMX": 169,
       "TRELLIS_FF": 3518
     },
     "generic": {
@@ -69,11 +69,11 @@
   "wide": {
     "ecp5": {
       "CCU2C": 1102,
-      "L6MUX21": 10,
-      "LUT4": 2015,
+      "L6MUX21": 17,
+      "LUT4": 2033,
       "MULT18X18D": 64,
-      "PFUMX": 154,
-      "TRELLIS_FF": 3695
+      "PFUMX": 172,
+      "TRELLIS_FF": 3696
     },
     "generic": {
       "$add": 76,
@@ -95,7 +95,7 @@
       "$reduce_bool": 5,
       "$reduce_or": 1,
       "$sdff": 1,
-      "$sdffe": 209,
+      "$sdffe": 210,
       "$shiftx": 1,
       "$sub": 5
     }
