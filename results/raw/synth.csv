@@ -1,0 +1,4 @@
+policy,cells,lut4,ff,carry,pfumx,l6mux,dsp,rtl_mux,rtl_pmux
+fixed,6744,1885,3518,1091,168,18,64,45,9
+adaptive,6827,1983,3520,1104,148,8,64,58,9
+wide,7040,2015,3695,1102,154,10,64,58,9

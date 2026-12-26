@@ -1,0 +1,103 @@
+{
+  "adaptive": {
+    "ecp5": {
+      "CCU2C": 1104,
+      "L6MUX21": 8,
+      "LUT4": 1983,
+      "MULT18X18D": 64,
+      "PFUMX": 148,
+      "TRELLIS_FF": 3520
+    },
+    "generic": {
+      "$add": 76,
+      "$eq": 6,
+      "$ge": 3,
+      "$gt": 6,
+      "$le": 1,
+      "$logic_and": 3,
+      "$logic_not": 3,
+      "$logic_or": 1,
+      "$lt": 2,
+      "$mul": 64,
+      "$mux": 58,
+      "$ne": 12,
+      "$not": 2,
+      "$or": 15,
+      "$pmux": 9,
+      "$reduce_and": 7,
+      "$reduce_bool": 5,
+      "$reduce_or": 1,
+      "$sdff": 1,
+      "$sdffe": 205,
+      "$shiftx": 1,
+      "$sub": 5
+    }
+  },
+  "fixed": {
+    "ecp5": {
+      "CCU2C": 1091,
+      "L6MUX21": 18,
+      "LUT4": 1885,
+      "MULT18X18D": 64,
+      "PFUMX": 168,
+      "TRELLIS_FF": 3518
+    },
+    "generic": {
+      "$add": 76,
+      "$eq": 6,
+      "$ge": 3,
+      "$gt": 5,
+      "$logic_and": 1,
+      "$logic_not": 2,
+      "$logic_or": 1,
+      "$lt": 2,
+      "$mul": 64,
+      "$mux": 45,
+      "$ne": 12,
+      "$not": 2,
+      "$or": 13,
+      "$pmux": 9,
+      "$reduce_and": 7,
+      "$reduce_bool": 5,
+      "$reduce_or": 1,
+      "$sdff": 1,
+      "$sdffe": 201,
+      "$shiftx": 1,
+      "$sub": 5
+    }
+  },
+  "wide": {
+    "ecp5": {
+      "CCU2C": 1102,
+      "L6MUX21": 10,
+      "LUT4": 2015,
+      "MULT18X18D": 64,
+      "PFUMX": 154,
+      "TRELLIS_FF": 3695
+    },
+    "generic": {
+      "$add": 76,
+      "$eq": 6,
+      "$ge": 3,
+      "$gt": 6,
+      "$le": 1,
+      "$logic_and": 3,
+      "$logic_not": 3,
+      "$logic_or": 1,
+      "$lt": 2,
+      "$mul": 64,
+      "$mux": 58,
+      "$ne": 12,
+      "$not": 2,
+      "$or": 19,
+      "$pmux": 9,
+      "$reduce_and": 7,
+      "$reduce_bool": 5,
+      "$reduce_or": 1,
+      "$sdff": 1,
+      "$sdffe": 209,
+      "$shiftx": 1,
+      "$sub": 5
+    }
+  }
+}

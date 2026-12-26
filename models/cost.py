@@ -18,7 +18,7 @@ def cost(m,k,n,policy='adaptive',period=1):
         split=(policy.startswith('always') or
                (policy in ('adaptive','wide') and u<=4 and n>8))
         width=(16 if policy in ('wide','always16') else 12) if split else 8
-        packet=20 if width==16 else 16
+        packet=20 if policy in ('wide','always16') else 16
         for v,nx in groups(n,width):
             t=nx*ny
             d['tiles']+=t
@@ -36,6 +36,5 @@ def cost(m,k,n,policy='adaptive',period=1):
     d.update(cycles=cycles,mac=mac,ideal=ceil(mac/64),idle_slots=64*cycles-mac,
              utilization=mac/(64*cycles),throughput=mac/cycles,
              read_beats=d['feed'],bus_bytes=traffic,bytes_per_cycle=traffic/cycles,
-             reuse=2*mac/d['payload'],peak_read=20 if policy=='always16' or
-             (policy=='wide' and d['split_tiles']) else 16)
+             reuse=2*mac/d['payload'],peak_read=20 if policy in ('wide','always16') else 16)
     return dict(d)
