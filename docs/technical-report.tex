@@ -347,7 +347,11 @@ The evaluation uses synthetic matrices and a regular grid of lengths. The result
 Four otherwise unused activation lanes can supply four more output columns without widening the input word. For a short final band, the cycle saving separates into a reduction in tile count and a reduction in propagation distance. With resident operands, the same four-row split either saves 700 cycles or costs 580 cycles. The choice depends on which banks supply weights. A static layout that removes conflicts for short bands can introduce conflicts when both activation groups return. Software can use the resident layout and matrix dimensions to decide whether to split.
 
 \section*{Reproducibility}
-The linked repository contains the SystemVerilog sources, NumPy reference, Verilator driver, per-command records and FPGA build scripts. The archived tables distinguish simulated commands from modeled layer totals. AI tools assisted with implementation, experiments, analysis and manuscript preparation. This work has not undergone peer review.
+The linked repository contains the SystemVerilog sources, NumPy reference, Verilator driver, per-command records and FPGA build scripts. The archived tables distinguish simulated commands from modeled layer totals. This work has not undergone peer review.
+
+\section*{AI Use and Author Responsibility}
+
+I used AI tools to assist with experiments, code development, mathematical analysis, and drafting this manuscript. I retain final decision-making authority over the manuscript and its submission. I take full responsibility for the methods, results, interpretations, citations, and any errors.
 
 \bibliographystyle{IEEEtran}
 \bibliography{refs}

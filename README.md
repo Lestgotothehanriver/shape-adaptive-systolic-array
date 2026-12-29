@@ -125,6 +125,10 @@ The targets above can be used separately. For a complete rebuild, run only `make
 
 ## References and provenance
 
-See the [annotated sources](references/README.md) for TPU, SCALE-Sim, Transformer workloads, scale-out designs, FlexSA, ReDas and SISA. Horizontal partitioning is established prior work. This implementation evaluates a specific shared-input mapping. AI assistance was used for coding, experimentation, analysis and documentation. This is an engineering artifact without peer review.
+See the [annotated sources](references/README.md) for TPU, SCALE-Sim, Transformer workloads, scale-out designs, FlexSA, ReDas and SISA. Horizontal partitioning is established prior work. This implementation evaluates a specific shared-input mapping. This work has not undergone peer review.
+
+## AI use and author responsibility
+
+I used AI tools to assist with experiments, code development, mathematical analysis, and drafting this manuscript. I retain final decision-making authority over the manuscript and its submission. I take full responsibility for the methods, results, interpretations, citations, and any errors.
 
 Run `make bundle` to package the manuscript, bibliography, diagrams and CSV as `build/paper-source.tar.gz`. The author line currently points to the project. Confirm authorship, affiliations and citation details before submission.
