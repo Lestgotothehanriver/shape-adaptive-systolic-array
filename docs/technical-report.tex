@@ -21,7 +21,7 @@
 \thispagestyle{plain}
 
 \begin{abstract}
-A four-token projection occupies at most half the processing elements of an $8\times8$ output-stationary array. It also leaves four of the eight activation lanes unused. We evaluate a mapping that assigns those lanes to weights and broadcasts the remaining activations to two four-row subarrays. The mapping computes twelve output columns per tile using the same 128-bit input port and 64 multiply--accumulate units as the fixed array. We derive the latency difference from the number of tiles and the propagation distance within each subarray. On ten batch-one projections of width 128, register-transfer-level simulation shows cycle reductions of 29.55--30.80\% at one, two and four tokens. The other seven lengths tie. The geometric mean speedup is $1.114\times$, but executing each length once saves only 0.62\% of total cycles. Mapping to an ECP5 FPGA increases the LUT4 count by 5.51\% and reduces the median internal frequency estimate from 79.51 to 62.29 MHz. At four tokens, an additional packing cost of 0.494 cycles per input beat would eliminate the benefit.
+A four-token projection occupies at most half the processing elements of an $8\times8$ output-stationary array. It also leaves four of the eight activation lanes unused. We evaluate a mapping that assigns those lanes to weights and broadcasts the remaining activations to two four-row subarrays. The mapping computes twelve output columns per tile using the same 128-bit input port and 64 multiply--accumulate units as the fixed array. We derive the latency difference from the number of tiles and the propagation distance within each subarray. On ten batch-one projections of width 128, register-transfer-level simulation shows cycle reductions of 29.55--30.80\% at one, two and four tokens. The other seven lengths tie. The geometric mean speedup is $1.114\times$, but executing each length once saves only 0.62\% of total cycles. Mapping to an ECP5 FPGA increases the LUT4 count by 5.51\% and reduces the median internal frequency estimate from 79.51 to 62.29 MHz. At those estimates, pooled throughput is $0.788\times$ the baseline across all ten lengths and $1.123\times$ for the three shortest. With four single-port memory banks, the four-token result ranges from a 24.49\% cycle increase to a 29.56\% cycle reduction depending on weight placement. We bound the conflict cost of sharing one layout across short and full bands and test a layout-aware command selector.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -42,10 +42,10 @@ An output-stationary array assigns one output element to each processing element
 
 Figure~\ref{fig:mesh} illustrates a partial solution. The upper half retains eight weight lanes. The lower half receives four additional weights through the unused activation lanes. Both halves consume the same four activations. The peak useful PE count rises from 32 to 48 while the input word remains 16 bytes. Sixteen PEs still have no useful output. Activating all of them would require a different data supply or schedule.
 
-This study asks when the extra four columns justify the circuitry needed to route them. We compare a fixed array, an adaptive array with the same port width, and a third design with a wider port. An independent model separates changes in tile count from changes in propagation distance. We test both terms against command-level RTL traces and examine how the design choice changes with packing cost, clock frequency and the weighting of problem sizes.
+This study asks when the extra four columns justify the circuitry needed to route them. We compare a fixed array, an adaptive array with the same port width, and a third design with a wider port. An independent model separates changes in tile count from changes in propagation distance. We test both terms against command-level RTL traces and examine how the design choice changes with packing cost, clock frequency and the weighting of problem sizes. We then replace the ideal source with synchronous banks, derive a lower bound on conflicts for a shared weight layout and test when software should suppress splitting.
 
 \section{Related Work}
-Integer matrix engines such as the first-generation TPU~\cite{tpu} make the relationship between arithmetic capacity and memory supply especially important. SCALE-Sim~\cite{scale} provides a configurable environment for exploring array dimensions, dataflows and bandwidth. Our model targets the exact sequencing of one RTL implementation. We use a separate simulator to check the output values and completion time of each command.
+Integer matrix engines such as the first-generation TPU~\cite{tpu} make the relationship between arithmetic capacity and memory supply especially important. SCALE-Sim~\cite{scale} provides a configurable environment for exploring array dimensions, dataflows and bandwidth. SCALE-Sim v3~\cite{scalev3} also models data placement and memory stalls. Our model targets the exact sequencing of one RTL implementation. We use a separate simulator to check the output values and completion time of each command.
 
 Prior Transformer accelerators consider the interaction of attention, feed-forward layers and nonlinear operations~\cite{lu}. Here we isolate the dense products. Consequently, the measured cycle reductions apply to the matrix engine alone. They cannot establish how much time a complete inference system spends in that engine.
 
@@ -283,7 +283,9 @@ Period & Input B/cycle & Fixed & Adaptive & Speedup\\\midrule
 
 The service experiment applies the same delay to both mappings. A split-specific packing penalty has the opposite effect. Equation~\eqref{eq:threshold} gives $695/1408=0.4936$ cycles per split read for the four-token example. Half a cycle per read would increase the adaptive latency to 2,361 cycles, nine more than the fixed design. One extra cycle would reduce the speedup to $0.767\times$. These two cases are sensitivity calculations, not RTL measurements of a memory controller.
 
-\section{Implementation Cost}
+\input{banks}
+
+\section{Implementation Cost of the Array Cores}
 \subsection{Logic resources}
 Table~\ref{tab:area} reports mapped primitives for the complete top. All three configurations infer 64 multipliers. The 16-byte adaptive design adds 104 LUT4s and three flip-flops. The number of generic multiplexer operators rises from 45 to 58 before technology mapping, with nine parallel multiplexer operators in each design. Their widths vary. The final count of dedicated expansion multiplexers can fall because some selections fit in LUTs. The total cell count aggregates unlike primitives and should not be used as a die-area estimate.
 
@@ -330,16 +332,19 @@ All nine final routes met the 50 MHz internal constraint. If the designs run at 
 \end{equation}
 The ten-projection geometric cycle advantage survives only if the frequency ratio exceeds 0.898. At the separate median estimates, the ratio is 0.783 and the implied geometric speedup falls to $0.873\times$. The internal estimates provide a sensitivity test. The experiment did not establish operating frequencies on a board.
 
-\balance
+
+\input{efficiency}
+
 \section{Limitations}
-The comparison fixes the port width at the array boundary. Supplying twelve adjacent weights and four activations may require a different bank layout from supplying eight of each. The external source in these experiments performs that gather without charging for alignment, arbitration or buffer space. A complete comparison would synthesize both packing paths and give each the same storage capacity and number of bank ports.
+The FPGA results exclude the scratchpad wrapper. Its address arithmetic, bank routing and holding registers could change the achievable frequency and resource cost. Section~\ref{sec:banks} measures simulated latency after loading. An end-to-end comparison would include data conversion, capacity misses and the cost of switching layouts.
 
 Both arrays wait for one tile to finish writing before the next begins. A fixed engine with double buffering, fused projections or independent requests could hide part of this overhead. The arithmetic lower bound does not model those alternatives. Likewise, inactive slots need not be electrically quiet. The experiments provide no energy or power estimates.
 
 The evaluation uses synthetic matrices and a regular grid of lengths. The result for a deployed model depends on its joint distribution of batch size, sequence length and operator type. A service dominated by long encoder inputs could see little benefit even at a common clock.
 
+\balance
 \section{Conclusion}
-Four otherwise unused activation lanes can supply four more output columns without widening the input word. For a short final band, the cycle saving separates into a reduction in tile count and a reduction in propagation distance. The four-token projection saves 695 cycles, but its entire advantage disappears if gathering the additional weights costs half a cycle per input beat. The next experiment should measure that cost with a banked memory connected to each implementation.
+Four otherwise unused activation lanes can supply four more output columns without widening the input word. For a short final band, the cycle saving separates into a reduction in tile count and a reduction in propagation distance. With resident operands, the same four-row split either saves 700 cycles or costs 580 cycles. The choice depends on which banks supply weights. A static layout that removes conflicts for short bands can introduce conflicts when both activation groups return. Software can use the resident layout and matrix dimensions to decide whether to split.
 
 \section*{Reproducibility}
 The linked repository contains the SystemVerilog sources, NumPy reference, Verilator driver, per-command records and FPGA build scripts. The archived tables distinguish simulated commands from modeled layer totals. AI tools assisted with implementation, experiments, analysis and manuscript preparation. This work has not undergone peer review.

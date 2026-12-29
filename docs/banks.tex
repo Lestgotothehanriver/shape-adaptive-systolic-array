@@ -1,0 +1,46 @@
+\section{When the memory layout reverses the result}
+\label{sec:banks}
+\subsection{A controlled change in operand placement}
+We connect each 128-bit core to the same four independent synchronous single-port banks. Each holds 4,096 words of 32 bits, for a total of 64 KiB. One word stores four signed bytes at a common reduction index. Banks 0 and 1 hold the first and second groups of four activations within an eight-row band. A short band needs only bank 0. We stripe consecutive groups of four weights over banks $(2,3)$ or $(2,3,1)$ in round-robin order. Activations and weights occupy disjoint addresses. Neither layout replicates weights. The operands are resident at command start. Both configurations use the same loader and one layout bit.
+
+The first synchronous read adds one cycle to each tile. Subsequent reads overlap consumption of the previous packet. If a fourth word needs a busy bank, the controller holds the first three words and fetches the fourth on the next edge. It issues no requests for missing groups. Let $d_{\ell b}$ count the words requested from bank $b$ for a single reduction step of tile $\ell$. With no output stalls the predicted time is
+\begin{equation}
+ T_{\rm resident}=T_{\rm ideal}+\sum_\ell
+ \left[1+K\left(\max_b d_{\ell b}-1\right)\right].
+ \label{eq:bank}
+\end{equation}
+Here $T_{\rm ideal}$ sums Eq.~\eqref{eq:tile} with $S=0$. The two layouts require at most two reads from any one bank per step. Requests from distinct steps cannot share an issue slot. This last restriction matters when interpreting the bound below.
+
+\subsection{A lower bound for a shared weight layout}
+Consider a short split band and a full eight-row band reading the same $N$ columns at one reduction index. Fix the activation placement above and allow each weight word to reside in any one of the four banks. Let $R_s$ and $R_f$ sum the excess service slots $\max_b d_{\ell b}-1$ across the short and full bands, respectively. With aligned four-byte words, independent packet service and no replication,
+\begin{equation}
+ R_s+R_f\ \geq\ \lfloor N/12\rfloor .
+\end{equation}
+To see this, partition the complete twelve-column tiles into triples of weight words. Every triple without a word in bank 1 must contend in the short band: three weights and one activation then share at most three banks. For every other triple, mark one weight in bank 1. In the full band, each marked word competes with the second activation group. Even two marks in one eight-column tile incur two excess slots, since that bank must supply three words. Thus each complete triple contributes at least one excess slot across the two schedules. A partial final tile cannot reduce the sum.
+
+For $N$ divisible by 24, the two stripes attain opposite endpoints $(N/12,0)$ and $(0,N/12)$. Exhaustive enumeration of all $4^6$ assignments at $N=24$ gives three nondominated pairs: $(2,0)$, $(1,1)$ and $(0,2)$, attained by 8, 40 and 28 assignments. This enumeration evaluates bank demand only. The RTL implements the two endpoint layouts. If one resident matrix serves $a$ short and $b$ full bands with common $K$, extra service costs at least $K\min(a,b)N/12$ cycles for these aligned widths. Placing weights over three banks attains the bound for $a\ge b$ and two banks attains it otherwise. This result assumes fixed band schedules and excludes prefetch across packets.
+
+\subsection{RTL test and software selection}
+\begin{table}[t]
+\caption{Cycles with resident operands, $K=N=128$. Each pair uses the same layout. The last column selects the faster command on the adaptive core with two weight banks.}
+\label{tab:resident}
+\centering\tabformat
+\begin{tabular}{r rr rr r}
+\toprule
+&\multicolumn{2}{c}{Two banks}&\multicolumn{2}{c}{Three banks}&Selected\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+$M$ & Fixed & Adaptive & Fixed & Adaptive & Two banks\\
+\midrule
+1 &2224&2819&2224&1539&2224\\
+2 &2272&2862&2272&1582&2272\\
+4 &2368&2948&2368&1668&2368\\
+8 &2560&2560&3840&3840&2560\\
+12&4928&5508&6208&5508&4928\\
+\bottomrule
+\end{tabular}
+\end{table}
+At four rows, two weight banks force a second read for each of ten complete split tiles at every reduction step. The final eight columns fit in one read. The adaptive command takes $1657+11+10(128)=2948$ cycles. A third weight bank eliminates all 1,280 replays, reducing latency to 1,668 cycles against 2,368 for the fixed core (Table~\ref{tab:resident}). At eight rows the second activation group returns. Ten weight groups now conflict with it. Both cores slow down by 50\%. At twelve rows the two layouts charge the adaptive job for conflicts in different bands and yield identical totals. Comparing only against a fixed core using three weight banks would obscure the faster fixed alternative.
+
+We simulated both cores and the adaptive core with splitting disabled in Verilator 5.054. For each layout and command type we crossed nine row counts, three depths and eighteen widths, then added sixteen cases with output backpressure. All 3,012 commands passed a scalar integer scoreboard covering 744,792 outputs. Equation~\eqref{eq:bank} matched all 2,916 unstalled commands. Adding observed output waits accounted for the remaining 96. The wrapper supports $M\le16$ and $K,N\le128$.
+
+For a given resident layout, a host routine evaluates Eq.~\eqref{eq:bank} with and without splitting before dispatch. It sets the compatibility bit only when splitting costs more. With two weight banks the original rule wins on 155 of 486 unstalled shapes, ties on 276 and loses on 55. With three it wins on 210 and ties on 276. Replaying the host decisions against both measured command paths selects the lower cycle count on every unstalled shape. The decision uses dimensions and layout alone. Host computation and weight installation time are excluded.

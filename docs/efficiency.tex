@@ -1,0 +1,36 @@
+\subsection{Throughput for a fixed amount of work}
+For a sequence of commands, the ratio of completed work per second uses sums of cycles before division. With the median estimates, running all ten lengths once takes $329904/79.51\approx4149$ microseconds on the fixed core and $327844/62.29\approx5264$ on the adaptive core (using unrounded frequencies). The estimated rate ratio is $0.788\times$, or 21.17\% less work per second and 26.86\% more time. The break-even frequency ratio is $327844/329904=0.9938$. By comparison, restricting the sequence to lengths 1, 2 and 4 gives $6816/4756$ times the frequency ratio, or $1.123\times$.
+
+Across the nine Cartesian combinations of three estimates per core, the pooled rate ranges from $0.714$ to $0.942\times$ for all lengths and from $1.016$ to $1.341\times$ for the short subset. These extrema summarize sensitivity to the observed routes. They are not confidence intervals. The two conclusions hold across these combinations but depend on the workload and clock policy. At a common 50 MHz the respective ratios are $1.006$ and $1.433\times$.
+
+Pooled useful PE utilization changes from 79.38\% to 79.88\% across all lengths, independent of clock frequency. The similar numerical value of the adaptive utilization and the relative rate is coincidental. Normalizing the median-clock rate by LUT4 count gives a relative rate per LUT4 of $0.788(1888/1992)=0.747$. This metric excludes other resources and power. All timing calculations here apply only to cores with the ideal input service.
+
+\subsection{How much short work is enough?}
+Let $p$ be the fraction of fixed-core cycles spent on repetitions of the three-command short sequence. The remaining commands are drawn from the seven lengths with equal cycle counts. At a frequency ratio $r$, the relative rate becomes
+\begin{equation}
+ S(p)=\frac{r}{1-p(1-4756/6816)}.
+\end{equation}
+At the median ratio, the short sequence must account for more than 71.68\% of baseline cycles to win (Fig.~\ref{fig:mix}). In the ten-command experiment three of ten jobs are short, yet they consume only 2.07\% of baseline cycles. A count of requests alone can therefore be misleading. Changing the mix within the short sequence changes this threshold.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=.47\textwidth,height=5.2cm,xmin=0,xmax=100,
+ ymin=.67,ymax=1.5,xtick={0,20,40,60,80,100},ytick={.7,.8,.9,1,1.1,1.2,1.3,1.4},
+ xlabel={Fixed-core cycles in short jobs (\%)},ylabel={Relative throughput},
+ tick label style={font=\scriptsize},label style={font=\footnotesize},
+ legend style={font=\scriptsize,draw=none,at={(.02,.98)},anchor=north west},
+ domain=0:100,samples=61,grid=major,grid style={black!10}]
+\addplot[thick,blue!60!black] {1/(1-x/100*2060/6816)};
+\addlegendentry{Common clock}
+\addplot[thick,red!75!black] {.78336968/(1-x/100*2060/6816)};
+\addlegendentry{Median clocks}
+\addplot[dashed,black] {1};
+\draw[densely dotted] (axis cs:71.68,.67)--(axis cs:71.68,1);
+\fill[red!75!black] (axis cs:71.68,1) circle (1.7pt);
+\node[font=\scriptsize,anchor=west] at (axis cs:72,.9) {71.68\%};
+\end{axis}
+\end{tikzpicture}
+\caption{Predicted throughput relative to the fixed array as the share of short work varies. One short sequence includes one command each at lengths 1, 2 and 4. The dashed line denotes equal throughput.}
+\label{fig:mix}
+\end{figure}
