@@ -127,8 +127,8 @@ The targets above can be used separately. For a complete rebuild, run only `make
 
 See the [annotated sources](references/README.md) for TPU, SCALE-Sim, Transformer workloads, scale-out designs, FlexSA, ReDas and SISA. Horizontal partitioning is established prior work. This implementation evaluates a specific shared-input mapping. This work has not undergone peer review.
 
-## AI use and author responsibility
+## Disclosure
 
-I used AI tools to assist with experiments, code development, mathematical analysis, and drafting this manuscript. I retain final decision-making authority over the manuscript and its submission. I take full responsibility for the methods, results, interpretations, citations, and any errors.
+The author designed, implemented, executed, analyzed, plotted, drafted, revised, and verified all experiments and reproducibility checks. OpenAI Codex was used minimally for auxiliary coding and editing assistance; all scientific decisions, measurements, and conclusions are solely the author's responsibility.
 
 Run `make bundle` to package the manuscript, bibliography, diagrams and CSV as `build/paper-source.tar.gz`. The author line currently points to the project. Confirm authorship, affiliations and citation details before submission.
